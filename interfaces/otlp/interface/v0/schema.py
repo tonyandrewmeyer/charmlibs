@@ -141,7 +141,7 @@ class Rule(BaseModel):
     )
     duration: str | None = Field(
         default=None,
-        description='How long the condition must hold before the alert fires.',
+        description='An alternative to `for`.',
         examples=['5m'],
     )
     for_: str | None = Field(
@@ -210,10 +210,15 @@ class RequirerAppData(BaseModel):
         description=(
             'The rules that the requirer sends to the provider. '
             'The library writes the JSON-encoded `Rules` object LZMA-compressed and '
-            'base64-encoded, as a JSON string. '
-            'The library also reads the `Rules` object without compression.'
+            'base64-encoded, as a JSON string, as in the example for the whole app data. '
+            'The library also reads the `Rules` object without compression, as in the '
+            'example for this field.'
         ),
-        examples=[_RULES, '{"logql": {}, "promql": {"groups": []}}'],
+        examples=[
+            '{"logql": {}, "promql": {"groups": [{"name": "my_promql_rules", "rules": '
+            '[{"alert": "HostDown", "expr": "up < 1", "for": "5m", '
+            '"labels": {"severity": "critical"}}]}]}}'
+        ],
     )
     metadata: Json[dict[str, str]] = Field(
         description=(
