@@ -79,9 +79,10 @@ class ProviderAppData(BaseModel):
             'such as `prometheus/v1`, a `service` string, an optional `labels` mapping of '
             'string to string, and a non-empty `slos` list of SLO definitions, '
             "in Sloth's format. "
-            'An empty list is written as `[]`.'
+            'An empty list is written as `[]`. '
+            'The examples for the whole app data show the YAML that the library writes.'
         ),
-        examples=[_TWO_SERVICES, '[]\n'],
+        examples=['[]\n'],
     )
 
 
