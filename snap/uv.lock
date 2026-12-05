@@ -1,10 +1,15 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = ">=3.10"
 
 [[package]]
 name = "charmlibs-snap"
 source = { editable = "." }
+
+[package.optional-dependencies]
+testing = [
+    { name = "charmlibs-snap-testing" },
+]
 
 [package.dev-dependencies]
 functional = [
@@ -14,15 +19,37 @@ lint = [
     { name = "typing-extensions" },
 ]
 unit = [
+    { name = "charmlibs-snap", extra = ["testing"] },
     { name = "pytest" },
 ]
 
 [package.metadata]
+requires-dist = [{ name = "charmlibs-snap-testing", marker = "extra == 'testing'", editable = "testing" }]
+provides-extras = ["testing"]
 
 [package.metadata.requires-dev]
-functional = [{ name = "pytest" }]
+functional = [{ name = "pytest", specifier = ">=8" }]
 integration = []
 lint = [{ name = "typing-extensions" }]
+unit = [
+    { name = "charmlibs-snap", extras = ["testing"] },
+    { name = "pytest", specifier = ">=8" },
+]
+
+[[package]]
+name = "charmlibs-snap-testing"
+source = { editable = "testing" }
+dependencies = [
+    { name = "charmlibs-snap" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "charmlibs-snap", editable = "." }]
+
+[package.metadata.requires-dev]
+functional = []
+integration = []
+lint = []
 unit = [{ name = "pytest" }]
 
 [[package]]

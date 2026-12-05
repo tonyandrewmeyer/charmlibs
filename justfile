@@ -55,6 +55,12 @@ integration-machine *args:
 interfaces-json *args:
     @.scripts/just.py interfaces-json "$@"
 
+interface-schemas *args:
+    @.scripts/just.py interface-schemas "$@"
+
+check-codeowners *args:
+    @.scripts/just.py check-codeowners "$@"
+
 _scripts-unit *args:
     @.scripts/just.py scripts-unit "$@"
 

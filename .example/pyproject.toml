@@ -30,12 +30,13 @@ lint = [  # installed for `just lint example` (unit, functional, and integration
     # "typing_extensions",
 ]
 unit = [  # installed for `just unit example`
-    "ops[testing]",
+    "ops[testing]>=2.23.1",
 ]
 functional = [  # installed for `just functional example`
 ]
 integration = [  # installed for `just integration example`
     "jubilant",
+    "pytest-jubilant>=2.3.1",
 ]
 
 [project.urls]

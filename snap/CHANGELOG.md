@@ -1,3 +1,15 @@
+# 2.3.0 - 26 November 2026
+
+Add `charmlibs-snap-testing`, a stateful fake snapd for unit-testing charms that use `charmlibs.snap`, installed with the new `testing` extra (`charmlibs-snap[testing]`). It replaces snapd behind the library's REST client, so the library's own validation, channel resolution and error mapping still run in tests, and a malformed call fails the way it would against a real snapd. It provides the `snapd` pytest fixture, the `Snapd` class for seeding state and asserting on it, and `mocked()` for test harnesses that mock each testing package around every dispatch. `mocked()` joins a `Snapd` that's already open, and otherwise keeps no state: every snap counts as installed and every operation succeeds. See the package's README for usage.
+
+# 2.2.0 - 18 November 2026
+
+Add `ensure_vitality_hint`, a helper to ensure the specified snap is listed in snapd's [resilience.vitality-hint](https://snapcraft.io/docs/reference/administration/system-options/#system-resilience-vitality-hint), which configures the Linux kernel's out-of-memory killer to reduce the likelihood of the snap's services being killed when memory pressure is high.
+
+# 2.1.0 - 17 November 2026
+
+Add `system_info()`, which returns a `SystemInfo` object with information about the system as reported by snapd (`GET /v2/system-info`). It currently exposes a single field, `architecture`: the architecture snapd and the snap store use to pick snap revisions, in Debian/snap naming (for example `amd64`, `arm64`, `ppc64el`, `s390x`), suitable for keying per-architecture data such as pinned snap revisions.
+
 # 2.0.0 - 31 August 2026
 
 A ground-up rewrite of `charmlibs.snap`. The 1.x library was a straight migration of `operator_libs_linux.v2.snap`; 2.0 is a new, deliberately smaller API. It talks to snapd exclusively over the REST API (it no longer shells out to the `snap` CLI), has no caching layer, and has no runtime dependencies (the `opentelemetry-api` dependency and its tracing are gone). Function names, argument semantics, and error behaviour follow the `snap` CLI, so what you know from the command line carries over.
