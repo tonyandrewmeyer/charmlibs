@@ -208,14 +208,16 @@ class DebianPackage:
         Returns:
           A Boolean reflecting equality
         """
-        return isinstance(other, self.__class__) and (
-            self._name,
-            self._version.number,
-        ) == (other._name, other._version.number)
+        return isinstance(other, self.__class__) and (self._name, self._version) == (
+            other._name,
+            other._version,
+        )
 
     def __hash__(self):
         """Return a hash of this package."""
-        return hash((self._name, self._version.number))
+        # Equal versions can be written differently ('1.01' and '1.1', or '0:1.0' and '1.0'),
+        # so the version can't be part of the hash without breaking the hash/eq contract.
+        return hash(self._name)
 
     def __repr__(self):
         """Represent the package."""

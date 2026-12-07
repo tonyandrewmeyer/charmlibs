@@ -431,6 +431,41 @@ class TestApt:
     def test_equal_versions_compare_like_dpkg(self, first: str, second: str):
         assert self._version(first) == self._version(second)
 
+    @staticmethod
+    def _package(version: str, name: str = 'pkg') -> apt.DebianPackage:
+        epoch, number = apt.DebianPackage._get_epoch_from_version(version)
+        return apt.DebianPackage(name, number, epoch or '', 'amd64', apt.PackageState.Available)
+
+    @pytest.mark.parametrize(
+        ('first', 'second'),
+        (
+            ('1:1.0', '1.0'),
+            ('1:1.0', '2:1.0'),
+            ('1.0', '1.1'),
+        ),
+    )
+    def test_packages_with_different_versions_are_not_equal(self, first: str, second: str):
+        a, b = self._package(first), self._package(second)
+        assert a != b
+        assert len({a, b}) == 2
+
+    @pytest.mark.parametrize(
+        ('first', 'second'),
+        (
+            ('1.0', '1.0'),
+            ('0:1.0', '1.0'),
+            ('1.01', '1.1'),
+        ),
+    )
+    def test_packages_with_equal_versions_are_equal(self, first: str, second: str):
+        a, b = self._package(first), self._package(second)
+        assert a == b
+        assert hash(a) == hash(b)
+        assert len({a, b}) == 1
+
+    def test_packages_with_different_names_are_not_equal(self):
+        assert self._package('1.0', name='a') != self._package('1.0', name='b')
+
     def test_non_numeric_epoch_raises(self):
         # dpkg rejects versions like this, and our own parsing never produces one.
         with pytest.raises(ValueError):

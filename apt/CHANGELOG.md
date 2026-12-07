@@ -1,3 +1,7 @@
+# Unreleased
+
+`DebianPackage` equality now compares versions the way `Version` does, so the epoch is taken into account: `1:1.0` and `1.0` are no longer equal, and a set keeps both. Versions that dpkg treats as equal but are written differently, such as `1.01` and `1.1`, or `0:1.0` and `1.0`, now compare equal.
+
 # 1.0.2 - 4 December 2026
 
 Require `opentelemetry-api>=1.16.0`. Older releases import `pkg_resources`, which isn't available in an environment without setuptools, so the library fails to import with them.
