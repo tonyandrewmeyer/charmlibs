@@ -23,27 +23,43 @@ as a string.
 
 from __future__ import annotations
 
-from pydantic import BaseModel, ConfigDict, Field, Json
+import json
 
-_ENDPOINTS = (
-    '[{"protocol": "grpc", "endpoint": "https://otelcol.ingress:4317", '
-    '"telemetries": ["logs", "metrics"], "insecure": false}, '
-    '{"protocol": "http", "endpoint": "https://otelcol.ingress:4318", '
-    '"telemetries": ["traces"], "insecure": false}]'
-)
-_INSECURE_ENDPOINT = (
-    '[{"protocol": "http", '
-    '"endpoint": "http://otelcol-0.otelcol-endpoints.my-model.svc.cluster.local:4318", '
-    '"telemetries": ["metrics", "logs", "traces"], "insecure": true}]'
-)
-_EVENT = (
-    '{"errors": "group \'my_model_f4d59020_my_charm_alerts\': '
-    '1:3: parse error: unexpected end of input inside braces"}'
-)
-_METADATA = (
-    '{"model": "my-model", "model_uuid": "f4d59020-c8e7-4053-8044-a2c1e5591c7f", '
-    '"application": "my-charm", "unit": "my-charm/0", "charm_name": "my-charm"}'
-)
+from pydantic import BaseModel, ConfigDict, Field
+
+_ENDPOINTS = [
+    {
+        'protocol': 'grpc',
+        'endpoint': 'https://otelcol.ingress:4317',
+        'telemetries': ['logs', 'metrics'],
+        'insecure': False,
+    },
+    {
+        'protocol': 'http',
+        'endpoint': 'https://otelcol.ingress:4318',
+        'telemetries': ['traces'],
+        'insecure': False,
+    },
+]
+_INSECURE_ENDPOINT = [
+    {
+        'protocol': 'http',
+        'endpoint': 'http://otelcol-0.otelcol-endpoints.my-model.svc.cluster.local:4318',
+        'telemetries': ['metrics', 'logs', 'traces'],
+        'insecure': True,
+    }
+]
+_EVENT = {
+    'errors': "group 'my_model_f4d59020_my_charm_alerts': "
+    '1:3: parse error: unexpected end of input inside braces'
+}
+_METADATA = {
+    'model': 'my-model',
+    'model_uuid': 'f4d59020-c8e7-4053-8044-a2c1e5591c7f',
+    'application': 'my-charm',
+    'unit': 'my-charm/0',
+    'charm_name': 'my-charm',
+}
 # The generic host health rules that the library sends for a charm with no rules of its own.
 _RULES = (
     '"'
@@ -101,18 +117,18 @@ class ProviderAppData(BaseModel):
     model_config = ConfigDict(
         json_schema_extra={
             'examples': [
-                {'endpoints': _ENDPOINTS},
-                {'endpoints': _INSECURE_ENDPOINT, 'event': _EVENT},
+                {'endpoints': json.dumps(_ENDPOINTS)},
+                {'endpoints': json.dumps(_INSECURE_ENDPOINT), 'event': json.dumps(_EVENT)},
             ]
         }
     )
 
-    endpoints: Json[list[Endpoint]] | None = Field(
+    endpoints: list[Endpoint] | None = Field(
         default=None,
         description='The OTLP endpoints that the provider offers.',
-        examples=[_ENDPOINTS, _INSECURE_ENDPOINT, '[]'],
+        examples=[_ENDPOINTS, _INSECURE_ENDPOINT, []],
     )
-    event: Json[Event] | None = Field(
+    event: Event | None = Field(
         default=None,
         description=(
             'Set when the provider has dropped some of the rule groups that the requirer sent, '
@@ -203,10 +219,10 @@ class RequirerAppData(BaseModel):
     """The requirer's app data."""
 
     model_config = ConfigDict(
-        json_schema_extra={'examples': [{'rules': _RULES, 'metadata': _METADATA}]}
+        json_schema_extra={'examples': [{'rules': _RULES, 'metadata': json.dumps(_METADATA)}]}
     )
 
-    rules: Json[str | Rules] = Field(
+    rules: str | Rules = Field(
         description=(
             'The rules that the requirer sends to the provider. '
             'The library writes the JSON-encoded `Rules` object LZMA-compressed and '
@@ -215,12 +231,27 @@ class RequirerAppData(BaseModel):
             'example for this field.'
         ),
         examples=[
-            '{"logql": {}, "promql": {"groups": [{"name": "my_promql_rules", "rules": '
-            '[{"alert": "HostDown", "expr": "up < 1", "for": "5m", '
-            '"labels": {"severity": "critical"}}]}]}}'
+            {
+                'logql': {},
+                'promql': {
+                    'groups': [
+                        {
+                            'name': 'my_promql_rules',
+                            'rules': [
+                                {
+                                    'alert': 'HostDown',
+                                    'expr': 'up < 1',
+                                    'for': '5m',
+                                    'labels': {'severity': 'critical'},
+                                }
+                            ],
+                        }
+                    ]
+                },
+            }
         ],
     )
-    metadata: Json[dict[str, str]] = Field(
+    metadata: dict[str, str] = Field(
         description=(
             'The Juju topology of the requirer, used to label the rules and their expressions.'
         ),
