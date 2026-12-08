@@ -8,7 +8,7 @@ CA_CERT = (
 
 
 class _BareStringDatabag(BaseModel):
-    """Base class for databag models that don't strictly JSON encode all entries."""
+    """Base class for relation data models that don't JSON encode all entries."""
 
     @staticmethod
     def __juju_decoder__(value: str) -> str:
