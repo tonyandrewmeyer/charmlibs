@@ -71,6 +71,8 @@ This section outlines the changes that have to be made to the Nginx charm to sup
 Add `charmlibs-interfaces-tls-certificates` to your Python dependencies, then import the classes you need at the top of `src/charm.py`:
 
 ```python
+from typing import Optional
+
 from charmlibs.interfaces.tls_certificates import (
     Certificate,
     CertificateRequestAttributes,
@@ -78,6 +80,25 @@ from charmlibs.interfaces.tls_certificates import (
     PrivateKey,
     TLSCertificatesRequiresV4,
 )
+```
+
+Declare the `certificates` relation in `charmcraft.yaml`:
+
+```yaml
+requires:
+  certificates:
+    interface: tls-certificates
+    limit: 1
+```
+
+Update the start of `src/default.conf` so that Nginx serves HTTPS on port 8080, using the certificate and private key that the charm stores in the workload:
+
+```text
+server {
+    listen       8080 ssl;
+    ssl_certificate /etc/nginx/nginx.pem;
+    ssl_certificate_key /etc/nginx/nginx.key;
+    server_name  localhost;
 ```
 
 All of the following changes are made in `src/charm.py`.
@@ -323,6 +344,12 @@ self.certificates.sync()
 
 
 ## 4. Deploy the nginx charm and integrate it with a TLS provider
+
+Pack the charm again, so that it includes your changes:
+
+```shell
+charmcraft pack
+```
 
 Deploy the new nginx charm:
 

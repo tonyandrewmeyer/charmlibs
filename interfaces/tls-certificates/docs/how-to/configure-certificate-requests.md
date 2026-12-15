@@ -36,6 +36,8 @@ The recommended set of configuration options is:
 - `state-or-province-name`
 - `locality-name`
 
+Juju config options can't hold a list. Define `sans-dns` as a string option that holds a comma-separated list of DNS names.
+
 Read each option from the charm config and pass it to `CertificateRequestAttributes`:
 
 ```python
@@ -76,7 +78,10 @@ class TLSRequirerExample(ops.CharmBase):
         return self.model.config["common-name"]
 
     def _get_sans_dns(self) -> Optional[list[str]]:
-        return self.model.config.get("sans-dns")
+        # The option is a comma-separated string, so split it into a list of names.
+        sans_dns = str(self.model.config.get("sans-dns", ""))
+        names = [name.strip() for name in sans_dns.split(",")]
+        return [name for name in names if name] or None
 
     def _get_config_organization(self) -> str:
         return self.model.config["organization"]
