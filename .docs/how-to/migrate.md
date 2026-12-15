@@ -231,7 +231,7 @@ Don't add `pytest` to your `pyproject.toml`.
 
 `just unit <library path>` will install and run a specific version of `pytest`, which may clash with the version added in your dependencies.
 Instead, use `just` to run tests -- any extra arguments will be passed to `pytest`.
-You can point your IDE to `uptime/.venv` after running any of the test commands to have it use the correct virtual environment.
+You can point your IDE to `<library path>/.venv` after running any of the test commands to have it use the correct virtual environment.
 ```
 
 ### Unit tests

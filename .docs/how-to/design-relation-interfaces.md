@@ -119,9 +119,11 @@ Top-level fields should normally use `None` to represent absence.
 Likewise, most nested fields should be either not required, optional, or supplied with a schema-assigned in-domain value.
 
 ```py
-role: Role | None = None
+class Role(pydantic.BaseModel):
     subject: str | None = None
     session: str | None = None
+
+role: Role | None = None
 ```
 
 Assign a concrete in-domain value in the schema only when the interface semantics define that value unambiguously and all implementations should treat it the same way.
@@ -174,7 +176,7 @@ def test_removed_fields():
     assert "surname" not in DataV2.model_fields  # Removed in V2
 
     # alternatively
-    assert DataV2.model_validate(V1_DATABAG).model_dump == {"name": "a name"}
+    assert DataV2.model_validate(V1_DATABAG).model_dump() == {"name": "a name"}
 ```
 
 Or an equivalent state transition test:
@@ -237,7 +239,7 @@ Data maps are strongly discouraged. An exception to this rule is when the data m
 ```py
 # This is allowed
 INGRESS_PER_UNIT_DATABAG = {"ingress": {
-    "recipient-app/0": {"url": "external.host:2009/"}
+    "recipient-app/0": {"url": "external.host:2009/"},
     "recipient-app/1": {"url": "external.host:2007/"},
     ...
 }}
@@ -346,7 +348,7 @@ def test_good_secret(monkeypatch: pytest.MonkeyPatch):
     charm_lib.parse(DATABAG)
     assert charm_lib.get_secret_thing() == "foo"
 
-def test_bad_secret():
+def test_bad_secret(monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setattr("charm_lib._load_secret", BAD_SECRET_CONTENT)
     charm_lib.parse(DATABAG)
     with pytest.raises(SomeCharmLibError):

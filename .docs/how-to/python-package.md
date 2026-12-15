@@ -2,7 +2,7 @@
 # How to distribute charm libraries
 
 This guide details how you should distribute your charm libraries as Python packages, instead of {doc}`Charmhub-hosted libs <charmcraft:reference/commands/fetch-libs>`.
-In future, using Charmhub to host and distribute charm libraries will be deprecated, so new libraries should be created as Python packages instead.
+Using Charmhub to host and distribute charm libraries is {ref}`being phased out <charmhub-libraries-deprecation>`, so new libraries should be created as Python packages instead.
 
 For the purposes of library distribution, there are two kinds of charm libraries:
 

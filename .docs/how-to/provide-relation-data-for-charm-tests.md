@@ -42,7 +42,7 @@ Assuming an interface library is currently on version 1.2.3, the dependencies in
 testing = ["charmlibs-interfaces-<name>-testing==1.2.3"]
 
 [tool.uv.sources]
-charmlibs-interfaces-my-interface-testing = { path = "testing", editable = true }
+"charmlibs-interfaces-<name>-testing" = { path = "testing", editable = true }
 
 [dependency-groups]
 unit = [
@@ -60,7 +60,7 @@ dependencies = [
 ]
 
 [tool.uv.sources]
-charmlibs-interfaces-my-interface = { path = "..", editable = true }
+"charmlibs-interfaces-<name>" = { path = "..", editable = true }
 ```
 
 
@@ -75,8 +75,8 @@ Both functions must follow these rules:
 
 1. The first argument must be `endpoint`, the charm's endpoint name for this relation. This argument must be required, and must be able to be provided positionally.
 2. Any additional arguments must be optional and keyword-only. Defaults should represent a typical valid relation, not just empty databags.
-4. Return a fully formed `ops.testing.Relation` object.
-3. If the interface is request-response, include a `response` argument that defaults to `True`. If called with `response=False`, only the side of the relation that writes first should be populated.
+3. Return a fully formed `ops.testing.Relation` object.
+4. If the interface is request-response, include a `response` argument that defaults to `True`. If called with `response=False`, only the side of the relation that writes first should be populated.
 
 If your interface needs helper utilities, include them in the testing package and document the intended usage.
 
@@ -103,6 +103,15 @@ just unit interfaces/<interface name>/testing
 Charms should specify the version of the library that they need in their dependencies.
 In their testing dependencies, they should require the library's `testing` extra, but not specify any version constraints:
 
+```toml
+[project]
+dependencies = ["charmlibs-interfaces-<name>~=1.2"]
+
+[dependency-groups]
+unit = ["charmlibs-interfaces-<name>[testing]"]
+```
+
+Then use the testing package in the charm's tests:
 
 ```python
 from charmlibs.interfaces import my_interface_testing

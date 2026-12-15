@@ -38,7 +38,7 @@ The `README.md` file is the heart of the specification. It is rendered word for 
 
 Relative links to files in the repository are rewritten to GitHub URLs by the docs build. Absolute URLs are preserved as-is, and should be used for links to PyPI and Charmhub. Intersphinx links are not currently supported, so links to other documentation should use absolute URLs as well.
 
-Start the README with a top-level heading of the form `# <interface-name>`, and a short paragraph explaining what the interface is for and which library charm authors should use to implement it, linking to the recommended `charmlibs.interfaces.<name>` package on PyPI.
+Start the README with a top-level heading of the form `` # `<interface-name>/v<version>` ``, and a short paragraph explaining what the interface is for and which library charm authors should use to implement it, linking to the recommended `charmlibs.interfaces.<name>` package on PyPI.
 
 Then add the following sections.
 
@@ -108,6 +108,7 @@ These must have exactly the names `ProviderAppData`, `ProviderUnitData`, `Requir
 Follow the design rules from {ref}`design-relation-interfaces` when designing the schema:
 no mandatory top-level fields, no field reuse, stable collection ordering, and so on.
 The schema is the machine-checkable counterpart to the prose in the README.
+For the full format, including how to share the schema with the library, see {ref}`how-to-write-an-interface-schema`.
 
 ```{note}
 Older interface versions may use JSON Schema files under a `schemas/` directory instead of a `schema.py` file.
