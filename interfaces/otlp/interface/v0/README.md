@@ -14,7 +14,7 @@ Keywords are as in RFC 2119.
 - MUST accept `rules` either LZMA-compressed (in the `.xz` format) and base64-encoded, or as a plain JSON object.
 - SHOULD ignore the requirer's app data if it isn't valid. This means that one rule that doesn't match the schema loses all of the requirer's rules.
 - SHOULD label the requirer's rules and their expressions with the requirer's Juju topology from `metadata`.
-- SHOULD validate the requirer's rules group by group, and drop only the groups that aren't valid.
+- SHOULD then check the rules group by group (for example, that the expressions are valid LogQL or PromQL, and that no two groups have the same name), and drop only the groups that fail.
 - MAY write the reason that it dropped rule groups to `event` in its app data from the leader unit.
 
 ### Requirer
