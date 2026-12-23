@@ -1,3 +1,7 @@
+# 1.1.3 - 23 December 2026
+
+- Require `pydantic>=1.10.25`. Older pydantic 1.10 releases can't define this library's models on Python 3.14.
+
 # 1.1.2 - 30 November 2026
 
 - Require `ops>=2.23.0,<4` and `pydantic>=1.10.0`. Previously neither dependency had a lower bound. 2.23 is the oldest ops 2 series that's still maintained.

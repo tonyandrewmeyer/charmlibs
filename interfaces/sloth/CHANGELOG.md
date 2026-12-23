@@ -5,6 +5,11 @@ All notable changes to the charmlibs.interfaces.sloth library will be documented
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.1.2] - 2026-12-23
+
+### Changed
+- Require `pyyaml>=6.0.1`. With no lower bound, pyyaml 6.0 could be installed, and it doesn't build on Python 3.12 or later.
+
 ## [0.1.1] - 2026-11-16
 
 ### Changed
