@@ -12,9 +12,13 @@ This tutorial shows you how to use ``pathops`` to manage files in a charm worklo
 
 The most common thing charms do with files is write a configuration file and restart the workload if the file changed. ``pathops.ensure_contents`` does exactly this — it compares the file's current contents, permissions, and ownership against what you pass in, only writes if something differs, and returns ``True`` if any changes were made.
 
+The examples assume that your charm's ``charmcraft.yaml`` defines a ``myapp`` container and an integer ``port`` config option.
+
 Start with a base charm class that defines the config-changed handler and stubs out ``root`` and ``_restart_workload`` for subclasses to implement:
 
 ```python
+import subprocess
+
 import ops
 from charmlibs import pathops
 
@@ -78,6 +82,7 @@ The ``_on_config_changed`` handler in the base class works unchanged — ``ensur
 Because ``pathops`` works through the standard ``ops.Container`` interface, ``ops.testing`` state-transition tests work out of the box — no extra mocking needed:
 
 ```python
+import ops
 from ops import testing
 
 from charm import MyK8sCharm
@@ -85,7 +90,8 @@ from charm import MyK8sCharm
 
 def test_config_changed_writes_config():
     ctx = testing.Context(MyK8sCharm)
-    container = testing.Container('myapp', can_connect=True)
+    layer = ops.pebble.Layer({'services': {'myapp': {'override': 'replace', 'command': 'myapp'}}})
+    container = testing.Container('myapp', can_connect=True, layers={'myapp': layer})
     state_in = testing.State(containers={container}, config={'port': 8080})
 
     state_out = ctx.run(ctx.on.config_changed(), state_in)
@@ -93,6 +99,8 @@ def test_config_changed_writes_config():
     fs = state_out.get_container('myapp').get_filesystem(ctx)
     assert (fs / 'etc' / 'myapp' / 'config.yaml').read_text() == 'port: 8080\n'
 ```
+
+The container has a Pebble layer with a ``myapp`` service, because the handler restarts that service after it writes the file.
 
 ``get_filesystem`` returns a ``pathlib.Path`` to the temporary directory that ``ops.testing`` uses to simulate the container filesystem. Files written by ``pathops.ContainerPath`` during the event handler end up there, so you can assert on them with plain ``pathlib``.
 
