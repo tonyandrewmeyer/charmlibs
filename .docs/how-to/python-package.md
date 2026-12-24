@@ -83,6 +83,13 @@ $repo/
         pyproject.toml
 ```
 
+Some build backends, including Hatchling and `uv_build`, don't find a package under `src/charmlibs` by default, so `$package/pyproject.toml` needs to say where the code is. For example, if you use Hatchling:
+
+```toml
+[tool.hatch.build.targets.wheel]
+packages = ["src/charmlibs"]
+```
+
 Add `$package` to your charm's requirements as normal, depending on whether you'll distribute it via `git` or on PyPI. This will be committed into version control. When it comes time to pack `$charm` for testing, you could do something like this:
 
 ```bash

@@ -76,6 +76,27 @@ class BarEnum(StrEnum):
 bar: BarEnum = BarEnum.UNKNOWN
 ```
 
+These defaults only apply when the field is absent. Pydantic raises an error for an unexpected value, so the model must also convert it. For example:
+
+```py
+class BarEnum(StrEnum):
+    ...
+
+    @classmethod
+    def _missing_(cls, value: object):
+        return cls.UNKNOWN
+
+
+class Data(pydantic.BaseModel):
+    foo: FooEnum | None = None
+    bar: BarEnum = BarEnum.UNKNOWN
+
+    @pydantic.field_validator("foo", mode="before")
+    @classmethod
+    def _unexpected_foo_is_none(cls, value: Any) -> Any:
+        return value if value in list(FooEnum) else None
+```
+
 The allowed field types should be validated with a unit test, for example:
 
 ```py

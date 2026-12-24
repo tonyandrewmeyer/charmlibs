@@ -38,6 +38,8 @@ The recommended set of configuration options is:
 
 Juju config options can't hold a list. Define `sans-dns` as a string option that holds a comma-separated list of DNS names.
 
+In `charmcraft.yaml`, define each option as a string that defaults to `""`. A certificate request needs a common name or at least one SAN, so the charm shouldn't request a certificate until the operator has set `common-name` or `sans-dns`.
+
 Read each option from the charm config and pass it to `CertificateRequestAttributes`:
 
 ```python
@@ -58,9 +60,16 @@ class TLSRequirerExample(ops.CharmBase):
         self.certificates = TLSCertificatesRequiresV4(
             charm=self,
             relationship_name="certificates",
-            certificate_requests=[self._get_certificate_request()],
+            certificate_requests=self._get_certificate_requests(),
             mode=Mode.UNIT,
+            refresh_events=[self.on.config_changed],
         )
+
+    def _get_certificate_requests(self) -> list[CertificateRequestAttributes]:
+        # Creating a request without a common name or a SAN raises an error.
+        if not self._get_config_common_name() and not self._get_sans_dns():
+            return []
+        return [self._get_certificate_request()]
 
     def _get_certificate_request(self) -> CertificateRequestAttributes:
         return CertificateRequestAttributes(
