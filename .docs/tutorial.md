@@ -36,7 +36,7 @@ This repository uses [just](https://github.com/casey/just) as a command runner. 
 uv tool install rust-just
 ```
 
-If you want to run the Juju integration tests locally, you'll also need `charmcraft`installed for packing, as well as a Juju controller for your local K8s or machine clouds.
+If you want to run the Juju integration tests locally, you'll also need `charmcraft` installed for packing, as well as a Juju controller for your local K8s or machine clouds.
 In CI, these are installed and set up for you using [concierge](https://github.com/canonical/concierge?tab=readme-ov-file#presets), with the `k8s` and `machine` presets.
 The `dev` preset is suitable for local development and testing of both K8s and machine charms, but you may find it easier to run the Juju integration tests in CI when following this tutorial.
 
@@ -83,7 +83,7 @@ Let's verify that your library has been scaffolded correctly.
 
 Start by running `just lint uptime` from anywhere in the repository.
 (`just` commands execute from the `justfile` directory, regardless of where they're run.)
-This will run `ruff`, `codespell`, and `pyright` on your library, all of which should pass.
+This will run `ruff` and `pyright` on your library, and both should pass.
 This will also create a `uv.lock` file in your library's directory, which should be included in version control.
 
 Then run `just unit uptime` to verify that your unit tests pass, and `just functional uptime` to check the functional tests.
@@ -219,7 +219,7 @@ def test_uptime():
 You can also use the `ops.testing` framework to write lightweight tests of your library in a charm.
 This is particularly useful if your library observes any events or emits custom events.
 
-Copy `tests/unit/test_version_in_charm.py` to `test_uptime_in_charm.py`, and replace the `test_uptime` function with this:
+Copy `tests/unit/test_version_in_charm.py` to `test_uptime_in_charm.py`, and replace the `test_version` function with this:
 ```python
 def test_uptime():
     ctx = ops.testing.Context(Charm, meta={'name': 'charm'})
@@ -263,7 +263,7 @@ Functional tests for our `uptime` package look similar to the unit tests, but we
 
 Copy `tests/functional/test_version.py` to `tests/functional/test_uptime.py` and replace the `test_version` function with this:
 ```python
-def test_hostname():
+def test_uptime():
     assert uptime.uptime().total_seconds() > 0.0
 ```
 
@@ -339,7 +339,7 @@ Finally, we'll need a test to exercise this code. Copy `tests/integration/test_v
 ```python
 import json
 ```
-Then replace the `test_version` function with this:
+Then replace the `test_lib_version` function with this:
 ```python
 def test_charm_uptime(juju: jubilant.Juju, charm: str):
     result = juju.run(f'{charm}/0', 'charm-uptime')
