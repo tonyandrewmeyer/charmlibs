@@ -29,5 +29,5 @@ After setting up the test environment with `concierge`, if your library has a `t
 ## Examples
 
 - `charmlibs-pathops`
-    - [pyproject.toml](https://github.com/canonical/charmlibs/blob/main/pathops/pyproject.toml) with tags configured in `tool.charmlibs.functional`. The tags are set to the Ubuntu bases that we want to pack for.
+    - [pyproject.toml](https://github.com/canonical/charmlibs/blob/main/pathops/pyproject.toml) with tags configured in `tool.charmlibs.integration`. The tags are set to the Ubuntu bases that we want to pack for.
     - [pack.sh](https://github.com/canonical/charmlibs/blob/main/pathops/tests/integration/pack.sh) which packs a different charm depending on the `CHARMLIBS_SUBSTRATE` and `CHARMLIBS_TAG` environment variables, reflecting the current Github CI matrix.

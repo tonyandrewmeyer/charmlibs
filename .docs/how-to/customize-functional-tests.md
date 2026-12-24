@@ -20,8 +20,8 @@ How your functional tests are executed in CI can be customised by editing this s
 
 There are currently three supported variables:
 - `ubuntu` is a list of Ubuntu bases, for example `["22.04", "24.04"]`.
-    - This is used to run your functional tests in a matrix in CI, with the operating system set as `ubuntu@<YOUR VERSION>`.
-    - By default, your tests are run once with `ubuntu@latest`.
+    - This is used to run your functional tests in a matrix in CI, with the runner set to `ubuntu-<YOUR VERSION>`.
+    - By default, your tests are run once with `ubuntu-latest`.
     - If you want to run your tests against multiple bases locally, consider using virtual machines.
 - `pebble` is a list of [Pebble version tags](https://github.com/canonical/pebble/tags), for example `["v1.24.0"]`.
     - If specified, the Pebble version will be an additional row in the matrix your functional tests are run with, with the corresponding Pebble version installed.

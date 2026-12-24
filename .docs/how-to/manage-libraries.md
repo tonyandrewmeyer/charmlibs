@@ -60,7 +60,7 @@ This protects your charm from breaking changes.
 On top of this, you should lock your charm's dependencies, commit the lockfile to version control, and use a charm plugin that installs dependencies from the lockfile when packing.
 We recommend the [uv plugin](https://canonical-charmcraft.readthedocs-hosted.com/en/stable/reference/plugins/uv_plugin/).
 
-Many packages on PyPI follow semantic versioning, some more closely that others.
+Many packages on PyPI follow semantic versioning, some more closely than others.
 If you use locked dependencies, you won't need to worry too much about this, as it will be very clear which version bumps cause breakages -- assuming you have good test coverage!
 
 (manage-git-dependencies)=
@@ -91,6 +91,8 @@ The exact commit being referenced should be captured in `uv.lock` and committed 
 (manage-charmhub-libraries)=
 ## Manage legacy Charmhub-hosted libraries
 
+Charmhub-hosted libraries are {ref}`being phased out <charmhub-libraries-deprecation>`, so Charmcraft prints a deprecation warning when you fetch them.
+
 To use Charmhub-hosted libraries, list them in the {ref}`charm-libs section of charmcraft.yaml <charmcraft:charmcraft-yaml-key-charm-libs>` and then run {doc}`charmcraft fetch-libs <charmcraft:reference/commands/fetch-libs>`. This will download the libraries and place them in `lib/charms/<charm>/v<api-version>/<lib-name>.py`. These files should be committed into your charm's version control.
 
 Charm libraries all have an API version and a patch version, broadly equivalent to the major and minor version in semantic versioning. If a library is specified by API version only then rerunning `charmcraft fetch-libs` will update the library if a newer patch release is available.
@@ -113,7 +115,7 @@ This is just an example -- don't  really do this! Add `charmlibs-snap` to your d
 
 It is recommended that Charmhub-hosted libraries have no additional dependencies, but some do. It's possible that a Charmhub-hosted library might depend on a regular Python package, or it might even depend on another Charmhub-hosted library.
 
-If a library depends on a Python package, the package should be listed in the `PYDEPS` variable in the library itself. You will need to manually add these dependencies to your charm's Python dependencies. For example, if the `snap` library depended on a Python package named `foo` (it doesn't), it might have `PYDEPS = ['foo']`, and you would add `foo` to your dependencies in `pyproject.toml`.
+If a library depends on a Python package, the package should be listed in the `PYDEPS` variable in the library itself. You will need to manually add these dependencies to your charm's Python dependencies. For example, the `snap` library has `PYDEPS = ["opentelemetry-api"]`, so you would add `opentelemetry-api` to your dependencies in `pyproject.toml`.
 
 If a library depends on another Charmhub-hosted library, the dependency should be clearly specified in the library's documentation. In this case, you will need to add this additional Charmhub-hosted library to your charm's `charmcraft.yaml` and  run `charmcraft fetch-libs`. For example, if the `snap` library depended on a Charmhub-hosted library `foo.v0.bar`, then you would update `charmcraft.yaml` to look like this:
 
