@@ -1,0 +1,12 @@
+name: test-multi-service-snap
+version: "1.0"
+summary: Snap with two logging daemons, for per-service log queries
+confinement: strict
+base: core24
+apps:
+  one:
+    command: bin/daemon one
+    daemon: simple
+  two:
+    command: bin/daemon two
+    daemon: simple

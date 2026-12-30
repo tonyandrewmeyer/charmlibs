@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING
 import pytest
 
 from charmlibs.snap import LogEntry, _snapd_logs
+from charmlibs.snap._errors import AppNotFoundError, NotInstalledError, _NotFoundError
 from conftest import result_of
 
 if TYPE_CHECKING:
@@ -198,3 +199,82 @@ class TestUnsafeSnapName:
         with pytest.raises(ValueError, match='must not be empty'):
             _snapd_logs.logs('', limit=0)
         mock_client.get_logs.assert_not_called()
+
+
+class TestServiceNames:
+    # A <snap>.<service> name selects one service's logs, as it does with 'snap logs'. snapd
+    # resolves the name, so the query is the same as for a snap name; what differs is that
+    # snapd answers app-not-found, not snap-not-found, when the snap isn't installed.
+    # Built fresh per call: raising an exception mutates its __context__, so a shared instance
+    # would leak chaining state between tests.
+    @staticmethod
+    def _app_not_found() -> AppNotFoundError:
+        return AppNotFoundError(
+            'snap "hello-world" has no service "daemon"', kind='app-not-found', value=''
+        )
+
+    @staticmethod
+    def _snap_not_found() -> _NotFoundError:
+        return _NotFoundError('snap not installed', kind='snap-not-found', value='hello-world')
+
+    def test_service_name_is_passed_through(self, mock_client: MockClient):
+        mock_client.get_logs.return_value = []
+        _snapd_logs.logs('charmed-postgresql.patroni', limit=100)
+        mock_client.get_logs.assert_called_once_with(
+            query={'n': 100, 'names': 'charmed-postgresql.patroni'}
+        )
+
+    def test_service_names_share_one_query(self, mock_client: MockClient):
+        # One query, so one limit across every selected service, which is how snapd (and
+        # journalctl beneath it) applies 'n'.
+        mock_client.get_logs.return_value = []
+        _snapd_logs.logs(['lxd.daemon', 'lxd.user-daemon', 'vlc'], limit=5)
+        mock_client.get_logs.assert_called_once_with(
+            query={'n': 5, 'names': 'lxd.daemon,lxd.user-daemon,vlc'}
+        )
+
+    @pytest.mark.parametrize('name', ['.daemon', '/.daemon', '..daemon', 'a/b.daemon'])
+    def test_service_name_with_unusable_snap_raises(self, mock_client: MockClient, name: str):
+        with pytest.raises(ValueError, match='snap name'):
+            _snapd_logs.logs(name)
+        mock_client.get_logs.assert_not_called()
+
+    def test_absent_snap_raises_not_installed(self, mock_client: MockClient):
+        mock_client.get_logs.side_effect = self._app_not_found()
+        mock_client.get.side_effect = self._snap_not_found()
+        with pytest.raises(NotInstalledError) as ctx:
+            _snapd_logs.logs('hello-world.daemon')
+        assert ctx.value._kind == 'snap-not-found'
+        assert ctx.value.__cause__ is None
+        assert ctx.value.__suppress_context__
+        mock_client.get.assert_called_once_with('/v2/snaps/hello-world')
+
+    def test_missing_service_on_installed_snap_reraises_app_not_found(
+        self, mock_client: MockClient
+    ):
+        mock_client.get_logs.side_effect = self._app_not_found()
+        mock_client.get.return_value = result_of('snap_info_hello_world.json')
+        with pytest.raises(AppNotFoundError) as ctx:
+            _snapd_logs.logs('hello-world.daemon')
+        assert ctx.value._kind == 'app-not-found'
+        mock_client.get.assert_called_once_with('/v2/snaps/hello-world')
+
+    def test_each_snap_is_probed_once(self, mock_client: MockClient):
+        mock_client.get_logs.side_effect = self._app_not_found()
+        mock_client.get.return_value = result_of('snap_info_hello_world.json')
+        with pytest.raises(AppNotFoundError):
+            _snapd_logs.logs(['hello-world.daemon', 'hello-world.other', 'lxd'])
+        mock_client.get.assert_called_once_with('/v2/snaps/hello-world')
+
+    def test_snap_with_no_services_is_not_probed(self, mock_client: MockClient):
+        # A bare snap name with no services gets app-not-found from snapd too, but snapd answers
+        # snap-not-found for a bare name that isn't installed, so there is nothing to tell apart.
+        mock_client.get_logs.side_effect = self._app_not_found()
+        with pytest.raises(AppNotFoundError):
+            _snapd_logs.logs('hello-world')
+        mock_client.get.assert_not_called()
+
+    def test_successful_call_is_not_probed(self, mock_client: MockClient):
+        mock_client.get_logs.return_value = []
+        _snapd_logs.logs('hello-world.daemon')
+        mock_client.get.assert_not_called()

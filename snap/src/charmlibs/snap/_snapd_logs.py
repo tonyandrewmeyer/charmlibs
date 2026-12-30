@@ -83,11 +83,17 @@ def logs(snaps: str | Iterable[str] | None = None, *, limit: int | None = 10) ->
     Log entries are returned in chronological order: oldest first, newest last.
 
     Args:
-        snaps: Snap names to retrieve logs for, as a single name or an iterable of names. If
-            ``None`` (the default), system-wide snap logs are returned. If an empty iterable,
-            no snaps are queried: an empty list is returned without making a request.
+        snaps: Snaps or snap services to retrieve logs for, as a single name or an iterable of
+            names. A snap name (``'lxd'``) selects all of that snap's services, and a
+            ``<snap>.<service>`` name (``'lxd.daemon'``) selects only that service, as with
+            ``snap logs``. If ``None`` (the default), system-wide snap logs are returned. If an
+            empty iterable, no snaps are queried: an empty list is returned without making a
+            request.
         limit: Maximum number of log entries to return. Must be a positive integer, or
             ``None`` to retrieve all available log entries (equivalent to ``snap logs -n all``).
+            The limit applies to the entries of the selected services together: entries from
+            services that weren't selected don't count towards it, and several selected
+            services share one limit rather than getting one each.
 
     Returns:
         A list of :class:`LogEntry` objects, ordered oldest first. The list may contain
@@ -95,10 +101,14 @@ def logs(snaps: str | Iterable[str] | None = None, *, limit: int | None = 10) ->
         snapd are skipped (and logged as warnings) rather than raising.
 
     Raises:
-        ValueError: If any snap name is empty, blank, has leading or trailing whitespace, or
-            contains a comma; or if ``limit`` is not ``None`` and is not a positive integer.
-        NotInstalledError: If a specified snap is not installed.
-        AppNotFoundError: If a specified snap has no services.
+        ValueError: If any name is empty, blank, has leading or trailing whitespace, or
+            contains a comma; if the snap part of a ``<snap>.<service>`` name is empty or is
+            not a single path segment; or if ``limit`` is not ``None`` and is not a positive
+            integer.
+        NotInstalledError: If a specified snap is not installed, whether it was named on its
+            own or as part of a ``<snap>.<service>`` name.
+        AppNotFoundError: If a specified snap has no services, or has no service with a given
+            name.
 
     ::
 
@@ -108,6 +118,8 @@ def logs(snaps: str | Iterable[str] | None = None, *, limit: int | None = 10) ->
         logs('lxd')
         # Logs for several.
         logs(['lxd', 'kube-proxy'])
+        # Logs for one service of a snap, without the snap's other services.
+        logs('charmed-postgresql.patroni', limit=100)
         # Logs for no snaps at all: [], without a request.
         logs([])
     """
@@ -116,6 +128,14 @@ def logs(snaps: str | Iterable[str] | None = None, *, limit: int | None = 10) ->
     # (empty or blank) or alter (leading/trailing whitespace).
     snaps = None if snaps is None else _utils.as_list(snaps)
     _utils.raise_if_not_comma_list_safe(snaps or (), label='snap name')
+    # NOTE: snapd splits each name at its first '.' into a snap and a service. We probe the snap
+    # part of a service name if snapd reports app-not-found (see below), and the probe builds a
+    # path from it, so it's validated now rather than from inside the exception handler.
+    service_snaps = list(
+        dict.fromkeys(name.partition('.')[0] for name in snaps or () if '.' in name)
+    )
+    for snap in service_snaps:
+        _utils.raise_if_not_path_segment(snap)
     if limit is None:
         # snapd treats n=-1 as "no limit": return all available log entries.
         n = -1
@@ -137,6 +157,17 @@ def logs(snaps: str | Iterable[str] | None = None, *, limit: int | None = 10) ->
     except _errors._NotFoundError as e:
         # snap-not-found -> NotInstalledError: Logs come from an installed snap's services.
         raise _errors.NotInstalledError._from(e) from None
+    except _errors.AppNotFoundError:
+        # NOTE: snapd sends app-not-found for a <snap>.<service> name if:
+        # * The snap is installed but has no service by that name.
+        # * The snap is not installed -- we convert this case to NotInstalledError here, the same
+        #   error a bare snap name that isn't installed gets.
+        # NOTE: snapd also sends app-not-found for a bare snap name if the snap has no services.
+        # That stands as it is, and needs no probe.
+        for snap in service_snaps:
+            if error := _utils.check_installed(snap):
+                raise error from None
+        raise
     # A log entry looks like:
     # {'timestamp': '2026-02-27T03:01:19.488008Z',
     #  'message': 'QMP: {"timestamp": {"seconds": 1772161279, "microseconds": 487649}, "event": "RTC_CHANGE", "data": {"offset": 0, "qom-path": "/machine/unattached/device[7]/rtc"}}',  # noqa: E501

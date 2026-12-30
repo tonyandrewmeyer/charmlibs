@@ -1,3 +1,7 @@
+# 2.3.0 - 31 December 2026
+
+`logs()` now documents and tests selecting a single service with a `<snap>.<service>` name, as `snap logs` does: `logs('charmed-postgresql.patroni', limit=100)` returns only that service's entries, and the limit counts only the selected services. A service of a snap that isn't installed now raises `NotInstalledError`, the same as the snap named on its own, rather than snapd's `AppNotFoundError`.
+
 # 2.2.0 - 18 November 2026
 
 Add `ensure_vitality_hint`, a helper to ensure the specified snap is listed in snapd's [resilience.vitality-hint](https://snapcraft.io/docs/reference/administration/system-options/#system-resilience-vitality-hint), which configures the Linux kernel's out-of-memory killer to reduce the likelihood of the snap's services being killed when memory pressure is high.

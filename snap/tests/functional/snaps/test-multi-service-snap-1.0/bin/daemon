@@ -1,0 +1,21 @@
+#!/bin/sh
+# Daemon for charmlibs.snap functional log tests that select one service of a snap.
+#
+# Both of the snap's services run this script, named by the argument, so their log lines
+# interleave in the journal. Each emits a fixed burst on startup that is larger than the largest
+# limit the tests ask for, then ticks slowly forever (see test-service-snap for why it stays
+# alive).
+set -e
+
+name="$1"
+i=0
+while [ "$i" -lt 60 ]; do
+    i=$((i + 1))
+    echo "test-multi-service-snap $name startup entry $i"
+done
+
+while true; do
+    i=$((i + 1))
+    echo "test-multi-service-snap $name tick $i"
+    sleep 5
+done

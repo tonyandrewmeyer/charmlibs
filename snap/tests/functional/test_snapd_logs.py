@@ -14,6 +14,8 @@ from conftest import ensure_installed_local
 # the fixture rather than of how chatty some real-world snap happens to be.
 _SNAP = 'test-service-snap'
 _OTHER_SNAP = 'test-other-service-snap'
+# A snap with two services, 'one' and 'two', whose log lines interleave.
+_MULTI_SNAP = 'test-multi-service-snap'
 # A snap with no apps at all, so snapd reports it has no services.
 _NO_SERVICES_SNAP = 'test-snap'
 
@@ -108,6 +110,80 @@ def test_logs_no_snap_args():
     # Calling logs() with no snap arguments returns system-wide logs.
     entries = _snapd_logs.logs(limit=3)
     assert isinstance(entries, list)
+
+
+# ---------------------------------------------------------------------------
+# <snap>.<service> names
+# ---------------------------------------------------------------------------
+
+
+def _service_sids(entries: list[_snapd_logs.LogEntry]) -> set[str]:
+    # systemd logs the unit starting under its own identifier, so it's left out: the services'
+    # own lines are what the selection is about.
+    return {entry.sid for entry in entries} - {'systemd'}
+
+
+def test_logs_service_selects_only_that_service():
+    ensure_installed_local(_MULTI_SNAP)
+    entries = _snapd_logs.logs(f'{_MULTI_SNAP}.one', limit=None)
+    assert _service_sids(entries) == {f'{_MULTI_SNAP}.one'}
+
+
+def test_logs_service_limit_ignores_other_services():
+    # The other service's lines interleave with these, but don't count towards the limit: each
+    # daemon emits a burst of 60 lines on startup, so there are always 50 of this service's own.
+    ensure_installed_local(_MULTI_SNAP)
+    entries = _snapd_logs.logs(f'{_MULTI_SNAP}.one', limit=50)
+    assert len(entries) == 50
+    assert f'{_MULTI_SNAP}.two' not in {entry.sid for entry in entries}
+
+
+def test_logs_services_share_one_limit():
+    # Several selected services share the limit, rather than getting one each.
+    ensure_installed_local(_MULTI_SNAP)
+    entries = _snapd_logs.logs([f'{_MULTI_SNAP}.one', f'{_MULTI_SNAP}.two'], limit=50)
+    assert len(entries) == 50
+    everything = _snapd_logs.logs([f'{_MULTI_SNAP}.one', f'{_MULTI_SNAP}.two'], limit=None)
+    assert _service_sids(everything) == {f'{_MULTI_SNAP}.one', f'{_MULTI_SNAP}.two'}
+
+
+def test_logs_service_and_snap_agree():
+    # Naming every service is the same selection as naming the snap.
+    ensure_installed_local(_MULTI_SNAP)
+    from_snap = _service_sids(_snapd_logs.logs(_MULTI_SNAP, limit=None))
+    from_services = _service_sids(
+        _snapd_logs.logs([f'{_MULTI_SNAP}.one', f'{_MULTI_SNAP}.two'], limit=None)
+    )
+    assert from_snap == from_services
+
+
+def test_logs_unknown_service_raises():
+    ensure_installed_local(_MULTI_SNAP)
+    with pytest.raises(_errors.AppNotFoundError) as ctx:
+        _snapd_logs.logs(f'{_MULTI_SNAP}.three')
+    assert ctx.value._kind == 'app-not-found'
+
+
+def test_logs_service_of_snap_with_no_services_raises():
+    ensure_installed_local(_NO_SERVICES_SNAP)
+    with pytest.raises(_errors.AppNotFoundError) as ctx:
+        _snapd_logs.logs(f'{_NO_SERVICES_SNAP}.daemon')
+    assert ctx.value._kind == 'app-not-found'
+
+
+def test_logs_service_of_not_installed_snap_raises():
+    # snapd answers app-not-found here, not snap-not-found; logs() converts it, so a service of
+    # an absent snap gets the same error as the absent snap named on its own.
+    with pytest.raises(_errors.NotInstalledError) as ctx:
+        _snapd_logs.logs(f'{_ABSENT_SNAP}.daemon')
+    assert ctx.value._kind == 'snap-not-found'
+
+
+def test_raw_api_service_of_not_installed_snap_is_app_not_found():
+    # Pins the snapd behaviour the conversion above exists for.
+    with pytest.raises(_errors.AppNotFoundError) as ctx:
+        _client.get_logs(query={'n': 1, 'names': f'{_ABSENT_SNAP}.daemon'})
+    assert ctx.value.message == f'snap "{_ABSENT_SNAP}" has no service "daemon"'
 
 
 # ---------------------------------------------------------------------------
