@@ -24,7 +24,152 @@ from . import _client, _errors, _utils
 if typing.TYPE_CHECKING:
     from collections.abc import Iterable
 
+    from typing_extensions import Self
+
 # /v2/apps
+
+
+# Not a dataclass so we can cleanly provide a smaller API surface (e.g. no astuple).
+class ServiceInfo:
+    """The status of a single snap service."""
+
+    def __init__(self, snap: str, name: str, active: bool, enabled: bool):
+        self._snap = snap
+        self._name = name
+        self._active = active
+        self._enabled = enabled
+
+    @classmethod
+    def _from_dict(cls, info_dict: dict[str, Any]) -> Self:
+        # NOTE: snapd omits 'active' and 'enabled' when they are false (they're omitempty in its
+        # client.AppInfo), so absence means false, not unknown. 'snap' and 'name' are always
+        # present, so their absence means a response we don't understand.
+        active = info_dict.get('active', False)
+        enabled = info_dict.get('enabled', False)
+        if not isinstance(active, bool) or not isinstance(enabled, bool):
+            raise TypeError(f'expected booleans, got active={active!r}, enabled={enabled!r}')
+        snap = info_dict['snap']
+        name = info_dict['name']
+        if not isinstance(snap, str) or not isinstance(name, str):
+            raise TypeError(f'expected strings, got snap={snap!r}, name={name!r}')
+        return cls(snap=snap, name=name, active=active, enabled=enabled)
+
+    @property
+    def snap(self) -> str:
+        """The name of the snap the service belongs to."""
+        return self._snap
+
+    @property
+    def name(self) -> str:
+        """The service's name within the snap, for example ``daemon`` for ``lxd.daemon``.
+
+        This is the name to pass to :func:`start`, :func:`stop`, and :func:`restart`.
+        """
+        return self._name
+
+    @property
+    def active(self) -> bool:
+        """Whether the service is currently running, as shown by ``snap services``.
+
+        A socket- or timer-activated service that hasn't been triggered yet is not active, even
+        though it is ready to start on demand. A ``oneshot`` service is not active once it has
+        finished running.
+        """
+        return self._active
+
+    @property
+    def enabled(self) -> bool:
+        """Whether the service is enabled to start automatically, as shown by ``snap services``."""
+        return self._enabled
+
+    def __repr__(self) -> str:
+        return (
+            f'{type(self).__name__}('
+            f'snap={self.snap!r}'
+            f', name={self.name!r}'
+            f', active={self.active!r}'
+            f', enabled={self.enabled!r}'
+            ')'
+        )
+
+
+def list_services(snap: str) -> list[ServiceInfo]:
+    """Get the services of an installed snap, and whether each is running and enabled.
+
+    This function implements the semantics of the ``snap services`` command, restricted to a
+    single snap. Every service the snap declares is included, whether or not it is running.
+
+    Args:
+        snap: The name of the snap whose services to list.
+
+    Returns:
+        A list of :class:`ServiceInfo` objects, one per service, sorted by service name. A stopped
+        service is included, with :attr:`ServiceInfo.active` false. An installed snap with no
+        services gives an empty list.
+
+    Raises:
+        ValueError: if the snap name is empty, blank, has leading or trailing whitespace, contains
+            a comma or a dot, or is not a single path segment.
+        NotInstalledError: if the snap is not installed.
+        BadResponseError: if snapd's description of the services isn't one we can read.
+        Error: (or a subtype) if the services could not be listed for another reason. A failed
+            query is always an error: it never gives an empty list or a service reported as
+            stopped.
+
+    ::
+
+        for service in list_services('lxd'):
+            if service.enabled and not service.active:
+                start('lxd', service.name)
+    """
+    # NOTE: The name is sent as a query parameter rather than in the path, but it's validated as
+    # a path segment all the same -- a name that isn't one can't be a snap, and the probe below
+    # builds a path from it, where an unusable name would raise ValueError from inside an
+    # exception handler and mask the error being classified. snapd reads the 'names' parameter
+    # as a comma-separated list of 'snap' or 'snap.app' names, so a comma or a dot would ask it
+    # for something other than one snap's services.
+    _utils.raise_if_not_path_segment(snap)
+    _utils.raise_if_not_comma_list_safe(snap, label='snap name')
+    if '.' in snap:
+        raise ValueError(f'snap name must not contain a dot: {snap!r}')
+    try:
+        result = _client.get('/v2/apps', query={'select': 'service', 'names': snap})
+    except _errors._NotFoundError as e:
+        # NOTE: snapd sends snap-not-found when called with 'names': snap only if:
+        # * The snap isn't installed -- we convert this to NotInstalledError here.
+        # snap-not-found -> NotInstalledError: This endpoint operates on installed snaps.
+        raise _errors.NotInstalledError._from(e) from None
+    except _errors.AppNotFoundError:
+        # NOTE: snapd sends app-not-found when called with 'names': snap and 'select': 'service'
+        # if the snap is installed but has no services. The probe confirms that it's installed
+        # rather than trusting that reading, so a snap that vanished between the two calls is
+        # still reported as not installed rather than as having no services.
+        if error := _utils.check_installed(snap):
+            raise error from None
+        return []
+    if not isinstance(result, list):
+        raise _errors.BadResponseError(
+            message=f'Unexpected response type {type(result).__name__!r} for the services of snap {snap!r}, expected a "list"',  # noqa: E501
+            response=result,
+        )
+    result = typing.cast('list[Any]', result)
+    try:
+        services = [ServiceInfo._from_dict(info) for info in result]
+    except (KeyError, TypeError, AttributeError) as e:
+        # A field we require is missing, or holds something we can't read. Reported rather than
+        # skipped: leaving a service out would look like the snap not having it.
+        raise _errors.BadResponseError(
+            message=f"Could not read snapd's description of the services of snap {snap!r}: {e!r}",
+            response=result,
+        ) from None
+    # NOTE: snapd only ever returns the services of the snap that was asked for, but a service of
+    # some other snap here would be reported as belonging to this one, so it's checked.
+    if any(service.snap != snap for service in services):
+        raise _errors.BadResponseError(
+            message=f'snapd returned services of another snap when asked for those of {snap!r}',
+            response=result,
+        )
+    return sorted(services, key=lambda service: service.name)
 
 
 def start(snap: str, services: str | Iterable[str] | None = None, *, enable: bool = False) -> None:

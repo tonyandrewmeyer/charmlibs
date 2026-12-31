@@ -50,7 +50,8 @@ See the [reference documentation](https://canonical.com/juju/docs/charmlibs/refe
 | `Snap.connect(plug, service, slot)` | {py:func}`snap.connect` plus new {py:func}`snap.disconnect` |
 | `Snap.alias(application, alias)` | {py:func}`snap.alias` (`name`, `app`, `alias`); new {py:func}`snap.unalias` |
 | `Snap.logs(services, num_lines)` returning `str` | {py:func}`snap.logs` returning `list[LogEntry]`; filtering by service is not supported |
-| `Snap.apps`, `Snap.services`, `SnapClient.get_installed_snaps`, `SnapClient.get_installed_snap_apps` | No replacement; query individual snaps with `list_one` |
+| `Snap.services` | {py:func}`snap.list_services` returning `list[ServiceInfo]` (`snap`, `name`, `active`, `enabled`) |
+| `Snap.apps`, `SnapClient.get_installed_snaps`, `SnapClient.get_installed_snap_apps` | No replacement; query individual snaps with `list_one` |
 | `SnapClient.snapd_installed` | Catch {py:class}`snap.SocketNotFoundError` |
 | `install_local(filename, ...)` | No replacement yet |
 | `SnapError`, `SnapAPIError`, `SnapNotFoundError` | The {py:class}`snap.Error` hierarchy above; `SnapNotFoundError` becomes `NotInstalledError` or `NotInStoreError` |

@@ -440,3 +440,62 @@ def test_raw_api_invalid_snap_name(name: str, kind: str, message: str):
         _client.post('/v2/apps', body={'action': 'start', 'names': [name]})
     assert ctx.value._kind == kind
     assert ctx.value.message == message
+
+
+# ---------------------------------------------------------------------------
+# list_services
+# ---------------------------------------------------------------------------
+
+
+def _listed_daemon() -> _snapd_apps.ServiceInfo:
+    services = _snapd_apps.list_services(_SNAP)
+    assert [s.name for s in services] == [_SERVICE]
+    (service,) = services
+    assert service.snap == _SNAP
+    return service
+
+
+def test_list_services_stopped_service_is_listed_inactive():
+    ensure_installed_local(_SNAP)
+    _stop_and_disable()
+    service = _listed_daemon()
+    assert service.active is False
+    assert service.enabled is False
+
+
+def test_list_services_running_service_is_active():
+    ensure_installed_local(_SNAP)
+    _stop_and_disable()
+    _snapd_apps.start(_SNAP, _SERVICE, enable=True)
+    service = _listed_daemon()
+    assert service.active is True
+    assert service.enabled is True
+
+
+def test_list_services_matches_raw_api():
+    # list_services reads the same fields the raw helper above does, with absence meaning false.
+    ensure_installed_local(_SNAP)
+    _snapd_apps.start(_SNAP, _SERVICE)
+    (service,) = _snapd_apps.list_services(_SNAP)
+    assert service.active == _service_is_active()
+    assert service.enabled == _service_is_enabled()
+
+
+def test_list_services_snap_with_no_services_is_empty():
+    ensure_installed_local(_NO_SERVICES_SNAP)
+    assert _snapd_apps.list_services(_NO_SERVICES_SNAP) == []
+
+
+def test_raw_api_list_snap_with_no_services_is_app_not_found():
+    # Pins the response list_services turns into an empty list once the snap is known installed.
+    ensure_installed_local(_NO_SERVICES_SNAP)
+    with pytest.raises(_errors.AppNotFoundError) as ctx:
+        _client.get('/v2/apps', query={'select': 'service', 'names': _NO_SERVICES_SNAP})
+    assert ctx.value._kind == 'app-not-found'
+    assert ctx.value.message == f'snap "{_NO_SERVICES_SNAP}" has no services'
+
+
+def test_list_services_not_installed_snap_raises_not_installed():
+    with pytest.raises(_errors.NotInstalledError) as ctx:
+        _snapd_apps.list_services(_ABSENT_SNAP)
+    assert ctx.value._kind == 'snap-not-found'

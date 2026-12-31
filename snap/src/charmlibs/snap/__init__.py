@@ -25,7 +25,8 @@ snapd and the snap store use to pick revisions.
 Also manage:
 
 - Automatic refreshes with :func:`hold` and :func:`unhold`.
-- Services with :func:`start`, :func:`stop`, and :func:`restart`.
+- Services with :func:`start`, :func:`stop`, and :func:`restart`, and query their status with
+  :func:`list_services`.
 - Config with :func:`get`, :func:`get_one`, :func:`set`, and :func:`unset`.
 - Connections between snaps with :func:`connect` and :func:`disconnect`.
 - Application aliases with :func:`alias` and :func:`unalias`.
@@ -90,6 +91,8 @@ from ._snapd_aliases import (
     unalias,
 )
 from ._snapd_apps import (
+    ServiceInfo,
+    list_services,
     restart,
     start,
     stop,
@@ -138,6 +141,7 @@ __all__ = [
     'NotInstalledError',
     'OptionNotFoundError',
     'RevisionNotAvailableError',
+    'ServiceInfo',
     'SocketNotFoundError',
     'SystemInfo',
     'TimeoutError',
@@ -151,6 +155,7 @@ __all__ = [
     'hold',
     'install',
     'list_one',
+    'list_services',
     'logs',
     'refresh',
     'remove',

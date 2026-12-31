@@ -8,7 +8,14 @@ from typing import TYPE_CHECKING, Any
 import pytest
 
 from charmlibs.snap import _snapd_apps
-from charmlibs.snap._errors import AppNotFoundError, _NotFoundError
+from charmlibs.snap._errors import (
+    APIError,
+    AppNotFoundError,
+    BadResponseError,
+    ConnectionError,  # noqa: A004 (shadowing a Python builtin)
+    NotInstalledError,
+    _NotFoundError,
+)
 from conftest import result_of
 
 if TYPE_CHECKING:
@@ -301,3 +308,141 @@ class TestEmptyOrBlankServiceName:
         # comma-containing name is reported as the service it is, not silently altered.
         func('lxd', ' daemon ')
         assert mock_client.post.call_args.kwargs['body']['names'] == ['lxd. daemon ']
+
+
+class TestListServices:
+    def test_queries_one_snaps_services(self, mock_client: MockClient):
+        mock_client.get.return_value = result_of('services_lxd.json')
+        _snapd_apps.list_services('lxd')
+        mock_client.get.assert_called_once_with(
+            '/v2/apps', query={'select': 'service', 'names': 'lxd'}
+        )
+
+    def test_reads_captured_response(self, mock_client: MockClient):
+        mock_client.get.return_value = result_of('services_lxd.json')
+        services = _snapd_apps.list_services('lxd')
+        assert [(s.snap, s.name, s.active, s.enabled) for s in services] == [
+            ('lxd', 'activate', False, True),
+            ('lxd', 'daemon', False, True),
+            ('lxd', 'user-daemon', False, True),
+        ]
+
+    def test_absent_active_and_enabled_mean_false(self, mock_client: MockClient):
+        # snapd omits both fields when they're false, so a stopped, disabled service has neither.
+        mock_client.get.return_value = [{'snap': 'lxd', 'name': 'daemon', 'daemon': 'simple'}]
+        (service,) = _snapd_apps.list_services('lxd')
+        assert service.active is False
+        assert service.enabled is False
+
+    def test_active_service(self, mock_client: MockClient):
+        mock_client.get.return_value = [
+            {'snap': 'lxd', 'name': 'daemon', 'active': True, 'enabled': True}
+        ]
+        (service,) = _snapd_apps.list_services('lxd')
+        assert service.active is True
+        assert service.enabled is True
+
+    def test_sorted_by_service_name(self, mock_client: MockClient):
+        mock_client.get.return_value = [
+            {'snap': 'lxd', 'name': 'b'},
+            {'snap': 'lxd', 'name': 'a'},
+        ]
+        assert [s.name for s in _snapd_apps.list_services('lxd')] == ['a', 'b']
+
+    def test_repr(self, mock_client: MockClient):
+        mock_client.get.return_value = [{'snap': 'lxd', 'name': 'daemon', 'active': True}]
+        (service,) = _snapd_apps.list_services('lxd')
+        assert repr(service) == (
+            "ServiceInfo(snap='lxd', name='daemon', active=True, enabled=False)"
+        )
+
+    def test_not_installed_raises_not_installed(self, mock_client: MockClient):
+        mock_client.get.side_effect = _NotFoundError(
+            'snap not installed', kind='snap-not-found', value='hello-world'
+        )
+        with pytest.raises(NotInstalledError) as ctx:
+            _snapd_apps.list_services('hello-world')
+        assert ctx.value._kind == 'snap-not-found'
+        assert ctx.value.__cause__ is None
+        assert ctx.value.__suppress_context__
+
+    def test_installed_snap_with_no_services_is_empty(self, mock_client: MockClient):
+        # snapd answers app-not-found for an installed snap with no services; the probe that
+        # follows succeeds, so the snap is installed and simply has nothing to list.
+        mock_client.get.side_effect = [
+            AppNotFoundError('snap "hello-world" has no services', kind='app-not-found', value=''),
+            {'name': 'hello-world'},
+        ]
+        assert _snapd_apps.list_services('hello-world') == []
+        assert mock_client.get.call_args_list[1].args == ('/v2/snaps/hello-world',)
+
+    def test_app_not_found_for_absent_snap_raises_not_installed(self, mock_client: MockClient):
+        # If the probe finds the snap gone, that's what's reported, not an empty list.
+        mock_client.get.side_effect = [
+            AppNotFoundError('snap "hello-world" has no services', kind='app-not-found', value=''),
+            _NotFoundError('snap not installed', kind='snap-not-found', value='hello-world'),
+        ]
+        with pytest.raises(NotInstalledError):
+            _snapd_apps.list_services('hello-world')
+
+    @pytest.mark.parametrize(
+        'error',
+        [
+            APIError('internal error', kind='', value=None, status_code=500),
+            ConnectionError('snapd went away'),
+        ],
+        ids=['api-error', 'connection-error'],
+    )
+    def test_query_failure_raises(self, mock_client: MockClient, error: Exception):
+        # A failed query must never look like a snap with no services or a stopped service.
+        mock_client.get.side_effect = error
+        with pytest.raises(type(error)):
+            _snapd_apps.list_services('lxd')
+        mock_client.get.assert_called_once()
+
+    @pytest.mark.parametrize(
+        'response',
+        [
+            {'snap': 'lxd', 'name': 'daemon'},
+            None,
+            [{'snap': 'lxd'}],
+            [{'name': 'daemon'}],
+            [{'snap': 'lxd', 'name': 'daemon', 'active': 'yes'}],
+            [{'snap': 'lxd', 'name': 'daemon', 'enabled': 1}],
+            [{'snap': 'lxd', 'name': 7}],
+            ['daemon'],
+        ],
+        ids=[
+            'not-a-list',
+            'null',
+            'missing-name',
+            'missing-snap',
+            'active-not-bool',
+            'enabled-not-bool',
+            'name-not-str',
+            'entry-not-a-dict',
+        ],
+    )
+    def test_unreadable_response_raises_bad_response(
+        self, mock_client: MockClient, response: object
+    ):
+        mock_client.get.return_value = response
+        with pytest.raises(BadResponseError):
+            _snapd_apps.list_services('lxd')
+
+    def test_service_of_another_snap_raises_bad_response(self, mock_client: MockClient):
+        mock_client.get.return_value = [{'snap': 'other', 'name': 'daemon'}]
+        with pytest.raises(BadResponseError):
+            _snapd_apps.list_services('lxd')
+
+    @pytest.mark.parametrize(
+        'snap',
+        ['', ' ', 'a/b', '..', 'a,b', ' lxd', 'lxd.daemon'],
+        ids=['empty', 'blank', 'slash', 'dotdot', 'comma', 'padded', 'dot'],
+    )
+    def test_invalid_snap_name_raises_value_error_without_request(
+        self, mock_client: MockClient, snap: str
+    ):
+        with pytest.raises(ValueError):
+            _snapd_apps.list_services(snap)
+        mock_client.get.assert_not_called()

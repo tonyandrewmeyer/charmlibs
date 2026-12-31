@@ -48,6 +48,7 @@ CALLS: dict[str, Callable[[], object]] = {
     'hold': lambda: snap.hold('lxd'),
     'install': lambda: snap.install('lxd'),
     'list_one': lambda: snap.list_one('lxd'),
+    'list_services': lambda: snap.list_services('lxd'),
     'logs': lambda: snap.logs('lxd'),
     'refresh': lambda: snap.refresh('lxd'),
     'remove': lambda: snap.remove('lxd'),

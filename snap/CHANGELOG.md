@@ -1,3 +1,7 @@
+# 2.3.0 - 1 January 2027
+
+Add `list_services()`, which returns the services of an installed snap as `ServiceInfo` objects (`snap`, `name`, `active`, `enabled`), the way `snap services` reports them (`GET /v2/apps?select=service`). A stopped service is listed as inactive, an installed snap with no services gives an empty list, and a snap that isn't installed raises `NotInstalledError`. A failed query raises rather than returning an empty list or reporting services as stopped.
+
 # 2.2.0 - 18 November 2026
 
 Add `ensure_vitality_hint`, a helper to ensure the specified snap is listed in snapd's [resilience.vitality-hint](https://snapcraft.io/docs/reference/administration/system-options/#system-resilience-vitality-hint), which configures the Linux kernel's out-of-memory killer to reduce the likelihood of the snap's services being killed when memory pressure is high.
